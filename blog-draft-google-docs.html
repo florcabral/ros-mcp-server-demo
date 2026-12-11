@@ -648,18 +648,34 @@ theta=-2.801555871963501.</pre>
       the versions used when reproducing the test.
     </p>
 
-    <h2>Links</h2>
+    <h2>Resources to get started</h2>
 
-    <ul>
-      <li><a href="https://snapcraft.io/gemma4">Gemma 4 snap</a></li>
-      <li><a href="https://documentation.ubuntu.com/inference-snaps/">Inference Snaps documentation</a></li>
-      <li><a href="https://snapcraft.io/ros-mcp-server">ROS MCP Server snap</a></li>
-      <li><a href="https://github.com/robotmcp/ros-mcp-server">ROS MCP Server source</a></li>
-      <li><a href="https://snapcraft.io/turtlesim">turtlesim snap</a></li>
-      <li><a href="https://snapcraft.io/netbird">NetBird snap</a></li>
-      <li><a href="https://docs.netbird.io/">NetBird documentation</a></li>
-      <li><a href="https://github.com/florcabral/ros-mcp-server-demo">Companion repository</a></li>
-    </ul>
+    <p>
+      To reproduce the local experiment, start with the
+      <a href="https://github.com/florcabral/ros-mcp-server-demo">companion repository</a>.
+      It contains the launcher, MCP smoke test, constrained demo client, timing
+      benchmark, and the raw results used in this post.
+    </p>
+
+    <p>
+      For the inference side, install the
+      <a href="https://snapcraft.io/gemma4">Gemma 4 snap</a> and use the
+      <a href="https://documentation.ubuntu.com/inference-snaps/">Inference Snaps documentation</a>
+      to learn more about engine selection, configuration, and the
+      OpenAI-compatible API. On the ROS side, the
+      <a href="https://snapcraft.io/ros-mcp-server">ROS MCP Server snap</a>
+      and <a href="https://snapcraft.io/turtlesim">turtlesim snap</a> provide
+      the packaged applications used here. The
+      <a href="https://github.com/robotmcp/ros-mcp-server">ROS MCP Server source repository</a>
+      documents the wider set of ROS tools available through MCP.
+    </p>
+
+    <p>
+      To extend the demo across machines, install the
+      <a href="https://snapcraft.io/netbird">NetBird snap</a> and follow the
+      <a href="https://docs.netbird.io/">NetBird documentation</a> to enrol
+      the peers and restrict access to the required ROS endpoint.
+    </p>
   </article>
 </body>
 </html>

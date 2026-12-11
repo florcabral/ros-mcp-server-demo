@@ -410,13 +410,25 @@ The local experiment used:
 Snap revisions and inference components will change over time, so record the
 versions used when reproducing the test.
 
-## Links
+## Resources to get started
 
-- [Gemma 4 snap](https://snapcraft.io/gemma4)
-- [Inference Snaps documentation](https://documentation.ubuntu.com/inference-snaps/)
-- [ROS MCP Server snap](https://snapcraft.io/ros-mcp-server)
-- [ROS MCP Server source](https://github.com/robotmcp/ros-mcp-server)
-- [turtlesim snap](https://snapcraft.io/turtlesim)
-- [NetBird snap](https://snapcraft.io/netbird)
-- [NetBird documentation](https://docs.netbird.io/)
-- [Companion repository](https://github.com/florcabral/ros-mcp-server-demo)
+To reproduce the local experiment, start with the
+[companion repository](https://github.com/florcabral/ros-mcp-server-demo).
+It contains the launcher, MCP smoke test, constrained demo client, timing
+benchmark, and the raw results used in this post.
+
+For the inference side, install the
+[Gemma 4 snap](https://snapcraft.io/gemma4) and use the
+[Inference Snaps documentation](https://documentation.ubuntu.com/inference-snaps/)
+to learn more about engine selection, configuration, and the
+OpenAI-compatible API. On the ROS side, the
+[ROS MCP Server snap](https://snapcraft.io/ros-mcp-server) and
+[turtlesim snap](https://snapcraft.io/turtlesim) provide the packaged
+applications used here. The
+[ROS MCP Server source repository](https://github.com/robotmcp/ros-mcp-server)
+documents the wider set of ROS tools available through MCP.
+
+To extend the demo across machines, install the
+[NetBird snap](https://snapcraft.io/netbird) and follow the
+[NetBird documentation](https://docs.netbird.io/) to enrol the peers and
+restrict access to the required ROS endpoint.
