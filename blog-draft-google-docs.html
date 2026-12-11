@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Controlling ROS 2 turtlesim with Gemma 4 and ROS MCP Server</title>
+  <style>
+    body {
+      color: #262626;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 11pt;
+      line-height: 1.55;
+      margin: 0 auto;
+      max-width: 760px;
+      padding: 48px;
+    }
+
+    h1 {
+      font-size: 26pt;
+      line-height: 1.15;
+      margin: 0 0 28px;
+    }
+
+    h2 {
+      font-size: 17pt;
+      line-height: 1.25;
+      margin: 32px 0 12px;
+    }
+
+    p {
+      margin: 0 0 14px;
+    }
+
+    ul, ol {
+      margin: 0 0 16px;
+      padding-left: 28px;
+    }
+
+    li {
+      margin-bottom: 5px;
+    }
+
+    a {
+      color: #1a73e8;
+    }
+
+    code {
+      background: #f3f3f3;
+      font-family: "DejaVu Sans Mono", Consolas, monospace;
+      font-size: 9.5pt;
+      padding: 1px 3px;
+    }
+
+    pre {
+      background: #f5f5f5;
+      border-left: 4px solid #777;
+      font-family: "DejaVu Sans Mono", Consolas, monospace;
+      font-size: 9.5pt;
+      line-height: 1.4;
+      margin: 14px 0 18px;
+      overflow-wrap: anywhere;
+      padding: 12px 14px;
+      white-space: pre-wrap;
+    }
+
+    table {
+      border-collapse: collapse;
+      margin: 14px 0 20px;
+      width: 100%;
+    }
+
+    th, td {
+      border: 1px solid #aaa;
+      padding: 7px 9px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #eeeeee;
+    }
+
+    .review-note {
+      background: #fff4ce;
+      border-left: 4px solid #e0a800;
+      margin: 0 0 26px;
+      padding: 12px 14px;
+    }
+
+    .placeholder {
+      background: #eef4ff;
+      border: 1px dashed #5b7cba;
+      color: #334e7d;
+      margin: 20px 0;
+      padding: 18px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <article>
+    <h1>Controlling ROS 2 turtlesim with Gemma 4 and ROS MCP Server</h1>
+
+    <div class="review-note">
+      <strong>Review status</strong>
+      <ul>
+        <li>The localhost workflow described here has been implemented and tested.</li>
+        <li>The five-run local timing benchmark is complete.</li>
+        <li>The NetBird portion still needs end-to-end verification.</li>
+        <li>The demo recording is still pending.</li>
+      </ul>
+    </div>
+
+    <p>
+      I wanted to find out how much work it would take to connect a locally
+      running language model to an ordinary ROS 2 application.
+    </p>
+
+    <p>
+      The target was deliberately small: give Gemma 4 a prompt, let it inspect
+      and control turtlesim through MCP, and have it report the pose it measured
+      from ROS. No cloud inference and no changes to turtlesim itself.
+    </p>
+
+    <p>The result was a compact stack assembled mostly from snaps:</p>
+
+    <ul>
+      <li><a href="https://snapcraft.io/gemma4">Gemma 4</a> for local inference</li>
+      <li><a href="https://snapcraft.io/ros-mcp-server">ROS MCP Server</a> for ROS tools over MCP</li>
+      <li><a href="https://snapcraft.io/turtlesim">turtlesim</a> as the ROS 2 application</li>
+      <li><a href="https://snapcraft.io/netbird">NetBird</a> for the private networked version of the experiment</li>
+    </ul>
+
+    <p>
+      The final local demo accepts a request to drive a square, lets Gemma choose
+      a bounded operation, executes the motion through ROS MCP Server, and
+      returns the measured final pose to the model.
+    </p>
+
+    <div class="placeholder">PLACEHOLDER: Insert the finished demo video or GIF.</div>
+
+    <h2>The stack</h2>
+
+    <p>
+      There are a few boundaries hidden inside the phrase "let the model control
+      ROS":
+    </p>
+
+    <pre>Natural-language prompt
+          |
+          v
+   Small demo client
+      |         |
+      |         +----&gt; Gemma 4 inference API
+      |
+      +--------------&gt; ROS MCP Server
+                              |
+                              v
+                          rosbridge
+                              |
+                              v
+                            ROS 2
+                              |
+                              v
+                          turtlesim</pre>
+
+    <p>
+      Gemma provides inference, but it does not connect directly to MCP. A small
+      client manages the conversation, presents tools to the model, executes
+      approved tool requests, and returns results.
+    </p>
+
+    <p>
+      ROS MCP Server provides the ROS-facing tools. It reaches the ROS graph
+      through rosbridge, which means turtlesim does not need to know that a model
+      is involved. From its point of view, it is still receiving normal
+      <code>geometry_msgs/msg/Twist</code> messages and publishing its normal
+      pose.
+    </p>
+
+    <p>
+      I first ran every component on one Ubuntu system. Keeping Gemma, MCP, and
+      rosbridge on localhost made failures much easier to isolate. NetBird is
+      the next layer, not a prerequisite for proving the control path.
+    </p>
+
+    <h2>Getting to the interesting part quickly</h2>
+
+    <p>The four packages came from the Snap Store:</p>
+
+    <pre>sudo snap install ros-mcp-server turtlesim netbird
+sudo snap install gemma4</pre>
+
+    <p>
+      On the test system, the Gemma snap selected its <code>intel-cpu</code>
+      engine and served the <code>gemma4-e4b-ov</code> model through an
+      OpenAI-compatible endpoint. The model and runtime components occupied
+      approximately 6.5 GB.
+    </p>
+
+    <pre>engine: intel-cpu
+entrypoints:
+    openai:
+        url: http://localhost:8336/v3
+model:
+    name: gemma4-e4b-ov</pre>
+
+    <p>
+      That hardware-aware selection is an important part of the experience. I
+      did not have to assemble an OpenVINO environment and then locate matching
+      model artifacts before testing the idea. The snap installed the
+      appropriate components and started the inference service.
+    </p>
+
+    <p>
+      ROS MCP Server also runs as a snap service when configured for streamable
+      HTTP. For the local test, I kept it on <code>127.0.0.1:9000</code>. The
+      turtlesim snap supplied the graphical application and its ROS message
+      definitions.
+    </p>
+
+    <p>
+      rosbridge remained a separate ROS package. It connected ROS MCP Server to
+      the ROS graph over a WebSocket on port 9090.
+    </p>
+
+    <h2>Proving each boundary</h2>
+
+    <p>
+      Before asking a model to do anything, I tested the pieces separately.
+    </p>
+
+    <p>
+      First, a direct request to Gemma returned the expected response. Then
+      rosbridge listed the turtlesim topics. Finally, a small MCP smoke test
+      initialized ROS MCP Server, listed its tools, connected it to rosbridge,
+      and read the turtle pose.
+    </p>
+
+    <p>
+      The server exposed 31 MCP tools and found seven ROS topics, including the
+      two that mattered most:
+    </p>
+
+    <pre>/turtle1/cmd_vel  geometry_msgs/msg/Twist
+/turtle1/pose     turtlesim/msg/Pose</pre>
+
+    <p>
+      A bounded publishing test moved the turtle from approximately
+      <code>x=5.8804</code> to <code>x=6.3764</code>. Its reported linear and
+      angular velocities were both zero at the end.
+    </p>
+
+    <p>
+      This separation made debugging much less mysterious. If a direct
+      inference request failed, ROS was irrelevant. If MCP could not read the
+      pose, the model was irrelevant. Only after both paths worked independently
+      did I connect them.
+    </p>
+
+    <h2>MCP gives the model a useful ROS surface</h2>
+
+    <p>The demo client gives Gemma four high-level operations:</p>
+
+    <ul>
+      <li>List ROS topics</li>
+      <li>Read the current turtle pose</li>
+      <li>Perform one bounded movement</li>
+      <li>Drive a bounded square</li>
+    </ul>
+
+    <p>
+      Underneath, those operations use ROS MCP Server tools such as
+      <code>get_topics</code>, <code>subscribe_once</code>,
+      <code>publish_for_durations</code>, and <code>publish_once</code>. The
+      client does not bypass MCP and publish directly to ROS.
+    </p>
+
+    <p>For a read-only test, I asked:</p>
+
+    <pre>Read the current pose and report x, y, and theta.</pre>
+
+    <p>
+      Gemma requested the pose tool, received a live ROS message, and included
+      the measured values in its final response:
+    </p>
+
+    <pre>[step 1] read_pose {}
+[result] {"angular_velocity": 0.0, "linear_velocity": 0.0,
+          "theta": -2.99837064743042,
+          "x": 6.86164665222168,
+          "y": 6.526061058044434}
+
+[final] The current pose is x=6.86164665222168,
+        y=6.526061058044434,
+        and theta=-2.99837064743042.</pre>
+
+    <p>
+      The important part is not the prose. It is that the values came from a ROS
+      subscription rather than from the model's imagination.
+    </p>
+
+    <h2>A small compatibility surprise</h2>
+
+    <p>
+      The selected OpenVINO endpoint understood the function descriptions sent
+      with the prompt, but it did not populate the standard OpenAI
+      <code>tool_calls</code> array. Instead, it returned calls as assistant
+      text:
+    </p>
+
+    <pre>call:read_pose{}</pre>
+
+    <p>
+      Some responses also used relaxed object syntax, including unquoted keys.
+    </p>
+
+    <p>
+      That meant a generic OpenAI-compatible tool client would not complete the
+      loop. For this experiment, I added a narrow compatibility adapter that
+      accepts both standard tool calls and Gemma's textual form.
+    </p>
+
+    <p>
+      The adapter is deliberately restrictive. It accepts only known tool
+      names, parses only JSON or safe literal dictionaries, rejects unknown
+      arguments, and validates every motion value. Treating model output as
+      untrusted input is more important than making the parser permissive.
+    </p>
+
+    <h2>The first square did not work</h2>
+
+    <p>The most useful result came from a failed attempt.</p>
+
+    <p>
+      I initially asked Gemma to construct a square from eight individual calls:
+      four forward movements alternating with four turns. The model started
+      correctly, then lost count. It produced five forward movements and only
+      two turns before declaring the task finished.
+    </p>
+
+    <p>
+      That is a poor control contract. Exact sequencing and counting are
+      deterministic jobs, but I had handed them to a probabilistic model.
+    </p>
+
+    <p>
+      The revised design exposes one bounded <code>drive_square</code>
+      capability. Gemma still decides whether to use it and supplies parameters
+      within a narrow range. Deterministic code expands the request into four
+      sides and four 90-degree turns, publishes the sequence through ROS MCP
+      Server, and stops the turtle at the end.
+    </p>
+
+    <p>This is a more useful pattern for robotics:</p>
+
+    <ol>
+      <li>The model selects an approved behavior.</li>
+      <li>The application validates its parameters.</li>
+      <li>Deterministic software performs the control sequence.</li>
+      <li>ROS reports what actually happened.</li>
+      <li>The model explains the observed result.</li>
+    </ol>
+
+    <p>
+      The model remains useful without being responsible for every low-level
+      timing decision.
+    </p>
+
+    <h2>The working demo</h2>
+
+    <p>The final prompt was:</p>
+
+    <pre>Drive one small square with the dedicated square tool, then report the
+measured final x, y, and theta.</pre>
+
+    <p>Gemma selected the square operation:</p>
+
+    <pre>[step 1] drive_square {
+  "angular": 0.6,
+  "linear": 0.3,
+  "side_duration": 0.5
+}</pre>
+
+    <p>
+      The tool translated that request into eight bounded motion segments. Every
+      sequence ended with an explicit zero-velocity message, followed by a
+      second stop publication on the cleanup path.
+    </p>
+
+    <p>The measured final pose was:</p>
+
+    <pre>[result] {
+  "angular_velocity": 0.0,
+  "linear_velocity": 0.0,
+  "theta": -2.801555871963501,
+  "x": 6.852464199066162,
+  "y": 6.533219337463379
+}</pre>
+
+    <p>Gemma then used those measured values in its response:</p>
+
+    <pre>The turtle has successfully driven a small square. The final pose is
+x=6.852464199066162, y=6.533219337463379, and
+theta=-2.801555871963501.</pre>
+
+    <p>
+      The turtle finished within approximately 2 cm of its starting position
+      and reported zero linear and angular velocity.
+    </p>
+
+    <h2>Timing the local run</h2>
+
+    <p>
+      I measured five square runs after one model warm-up, resetting turtlesim
+      before every measured sample. These numbers describe this particular
+      CPU-selected OpenVINO setup; they are not intended as a cross-hardware
+      benchmark.
+    </p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Measurement</th>
+          <th>Median</th>
+          <th>Range</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Prompt to first tool request</td>
+          <td>82.6 s</td>
+          <td>54.4-100.9 s</td>
+        </tr>
+        <tr>
+          <td>Square tool execution</td>
+          <td>15.1 s</td>
+          <td>15.0-15.2 s</td>
+        </tr>
+        <tr>
+          <td>Final model response</td>
+          <td>150.5 s</td>
+          <td>118.6-173.0 s</td>
+        </tr>
+        <tr>
+          <td>Total model time</td>
+          <td>233.1 s</td>
+          <td>178.4-273.9 s</td>
+        </tr>
+        <tr>
+          <td>End-to-end prompt time</td>
+          <td>248.2 s</td>
+          <td>193.6-288.9 s</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>
+      The ROS operation itself was consistent: the bounded square, final stop,
+      and pose read took about 15 seconds in every sample. Most of the elapsed
+      time was local inference, especially generation of the final
+      natural-language response. That makes the demo better suited to showing a
+      complete local workflow than to showing low-latency teleoperation.
+    </p>
+
+    <p>
+      The raw samples and generated summary are available in the
+      <a href="https://github.com/florcabral/ros-mcp-server-demo/tree/main/benchmark-results">companion repository</a>.
+    </p>
+
+    <h2>The guardrails matter more than the prompt</h2>
+
+    <p>
+      The demo is only turtlesim, but I still kept motion behind deterministic
+      controls:
+    </p>
+
+    <ul>
+      <li>The model can use only allowlisted operations.</li>
+      <li>Linear and angular velocities have hard limits.</li>
+      <li>Every segment has a duration limit.</li>
+      <li>A sequence can contain no more than eight segments.</li>
+      <li>Every motion path sends an explicit stop.</li>
+      <li>The agent loop has a maximum number of tool calls.</li>
+    </ul>
+
+    <p>
+      A system prompt also asks the model to stop and report measured results,
+      but that is guidance, not a safety mechanism. The actual limits live in
+      code the model cannot rewrite through a prompt.
+    </p>
+
+    <p>
+      Moving from turtlesim to physical hardware would require much more:
+      operation allowlists tailored to the robot, watchdogs, independent stop
+      behavior, state validation, and probably human approval before motion.
+    </p>
+
+    <h2>What the snaps changed</h2>
+
+    <p>
+      The interesting part of the experiment was not avoiding every integration
+      step. It was reducing the amount of environment assembly required before I
+      could work on the interaction itself.
+    </p>
+
+    <p>
+      The Gemma snap selected and served a compatible local inference stack.
+      ROS MCP Server provided a packaged MCP-to-ROS layer and a background HTTP
+      service. turtlesim supplied a familiar ROS application and the message
+      definitions rosbridge needed.
+    </p>
+
+    <p>There was still real integration work:</p>
+
+    <ul>
+      <li>rosbridge is a separate ROS component.</li>
+      <li>A client is required between the model and MCP.</li>
+      <li>The host's older <code>rclpy</code> package had to be aligned with the newer rosbridge package.</li>
+      <li>The inference endpoint's textual tool-call format needed an adapter.</li>
+    </ul>
+
+    <p>
+      Two warnings also turned out to be non-blocking. The confined ROS MCP snap
+      could test the rosbridge TCP port but could not execute ICMP
+      <code>ping</code>. turtlesim logged a Fast DDS shared-memory permission
+      warning and fell back to a supported network transport. ROS discovery and
+      motion continued to work.
+    </p>
+
+    <p>
+      These are exactly the sorts of details worth surfacing in a practical
+      experiment. Packaging shortens the path, but it does not remove the need
+      to understand the boundaries.
+    </p>
+
+    <h2>Adding the private network</h2>
+
+    <div class="review-note">
+      <strong>Not yet verified:</strong> This section describes the planned
+      NetBird topology. Replace it with tested details before publication.
+    </div>
+
+    <p>
+      The localhost version proves the control path. The next version puts the
+      ROS side and the inference or client side on separate Ubuntu systems
+      connected through NetBird.
+    </p>
+
+    <p>That topology keeps the same application interfaces:</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Service</th>
+          <th>Default port</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Gemma OpenAI-compatible API</td>
+          <td>8336/TCP</td>
+        </tr>
+        <tr>
+          <td>ROS MCP Server</td>
+          <td>9000/TCP</td>
+        </tr>
+        <tr>
+          <td>rosbridge WebSocket</td>
+          <td>9090/TCP</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>
+      The point is not merely remote access. NetBird provides private peer
+      addresses and access policies, so the inference, MCP, and rosbridge
+      endpoints do not need to be exposed directly to the internet.
+    </p>
+
+    <p>
+      The networked acceptance test should be the same test already proven
+      locally: read the pose, perform one bounded movement, drive the square,
+      and verify the final stop. Disabling the relevant NetBird policy should
+      then make the same calls fail.
+    </p>
+
+    <h2>What I would try next</h2>
+
+    <p>The immediate work is practical:</p>
+
+    <ul>
+      <li>Finish the NetBird test.</li>
+      <li>Record turtlesim and the agent terminal side by side.</li>
+      <li>Add the recording to the companion repository or article media.</li>
+    </ul>
+
+    <p>After that, the same architecture opens more interesting experiments:</p>
+
+    <ul>
+      <li>Add approval before motion.</li>
+      <li>Give the model a carefully restricted set of robot-specific behaviors.</li>
+      <li>Replace turtlesim with another ROS simulator.</li>
+      <li>Add camera input and explore Gemma 4's multimodal capabilities.</li>
+      <li>Measure inference, MCP, network, and motion latency separately.</li>
+    </ul>
+
+    <p>
+      The main lesson is not that a language model can publish a velocity
+      message. It is that local inference, MCP, and an existing ROS graph can be
+      assembled from packaged components and tested one boundary at a time.
+    </p>
+
+    <p>
+      The model is most useful at the point where a user intent becomes a choice
+      between known capabilities. Deterministic software should still own the
+      details that make movement correct and safe.
+    </p>
+
+    <h2>Tested setup</h2>
+
+    <ul>
+      <li>Ubuntu 24.04.1 LTS on amd64</li>
+      <li>ROS 2 Jazzy</li>
+      <li>Gemma 4 <code>2.0.0+16cf81a</code>, revision 411</li>
+      <li>ROS MCP Server <code>3.1.1</code>, revision 8</li>
+      <li>turtlesim <code>1.0.0</code>, revision 10</li>
+      <li>NetBird <code>0.83.2</code>, revision 261</li>
+    </ul>
+
+    <p>
+      Snap revisions and inference components will change over time, so record
+      the versions used when reproducing the test.
+    </p>
+
+    <h2>Links</h2>
+
+    <ul>
+      <li><a href="https://snapcraft.io/gemma4">Gemma 4 snap</a></li>
+      <li><a href="https://documentation.ubuntu.com/inference-snaps/">Inference Snaps documentation</a></li>
+      <li><a href="https://snapcraft.io/ros-mcp-server">ROS MCP Server snap</a></li>
+      <li><a href="https://github.com/robotmcp/ros-mcp-server">ROS MCP Server source</a></li>
+      <li><a href="https://snapcraft.io/turtlesim">turtlesim snap</a></li>
+      <li><a href="https://snapcraft.io/netbird">NetBird snap</a></li>
+      <li><a href="https://docs.netbird.io/">NetBird documentation</a></li>
+      <li><a href="https://github.com/florcabral/ros-mcp-server-demo">Companion repository</a></li>
+    </ul>
+  </article>
+</body>
+</html>

@@ -1,0 +1,51 @@
+{
+  "environment": {
+    "gemma_endpoint": "http://127.0.0.1:8336/v3/chat/completions",
+    "mcp_endpoint": "http://127.0.0.1:9000/mcp",
+    "model": "gemma4-e4b-ov",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "robot_host": "127.0.0.1",
+    "robot_port": 9090
+  },
+  "method": {
+    "measured_runs": 5,
+    "prompt": "Drive one small square with the dedicated square tool, then report the measured final x, y, and theta.",
+    "reset_between_runs": true,
+    "units": "seconds",
+    "warmup_runs": 1
+  },
+  "metrics": {
+    "final_response_seconds": {
+      "maximum": 172.96937296099986,
+      "mean": 145.40092503219998,
+      "median": 150.531413617,
+      "minimum": 118.58220915400011
+    },
+    "model_seconds": {
+      "maximum": 273.87985524099986,
+      "mean": 227.32782898399995,
+      "median": 233.12245937999978,
+      "minimum": 178.42679841500035
+    },
+    "prompt_to_first_tool_seconds": {
+      "maximum": 100.91053335399965,
+      "mean": 81.92697024219987,
+      "median": 82.59111501699999,
+      "minimum": 54.40388527599998
+    },
+    "tool_seconds": {
+      "maximum": 15.20972117600013,
+      "mean": 15.092952695200074,
+      "median": 15.066118335999818,
+      "minimum": 15.047621984000216
+    },
+    "total_seconds": {
+      "maximum": 288.9462032619999,
+      "mean": 242.421181093,
+      "median": 248.1703347560001,
+      "minimum": 193.6367856910001
+    }
+  },
+  "recorded_at": "2026-12-11T08:09:12.543781+00:00"
+}
