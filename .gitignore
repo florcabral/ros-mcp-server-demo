@@ -3,3 +3,5 @@ __pycache__/
 .venv/
 .env
 *.log
+blog-draft.md
+blog-draft-google-docs.html
