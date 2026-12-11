@@ -132,8 +132,6 @@ cross-hardware performance comparison.
 - `scripts/demo_agent.py`: constrained Gemma-to-MCP client
 - `scripts/benchmark_demo.py`: repeatable timing benchmark
 - `demo-plan.md`: implementation notes and verified environment
-- `blog-draft.md`: Markdown article draft
-- `blog-draft-google-docs.html`: browser-rendered review copy
 
 ## Safety scope
 
