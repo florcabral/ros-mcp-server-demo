@@ -7,12 +7,21 @@ Draft status:
 - Complete and verify the NetBird portion.
 -->
 
-I wanted to find out how much work it would take to connect a locally running
-language model to an ordinary ROS 2 application.
+ROS-based robots already expose the building blocks needed to observe and act:
+topics, services, and actions. Inference can add a higher-level interface that
+interprets an operator's request, reasons over the capabilities available in
+the ROS graph, and selects an appropriate bounded behavior.
+
+The model does not replace ROS or the deterministic control software beneath
+it. It sits above them. MCP makes that boundary practical by presenting robot
+capabilities as structured tools that an inference client can discover and
+call.
+
+I wanted to find out how much work it would take to assemble that pattern with
+a locally running language model and an ordinary ROS 2 application.
 
 The target was deliberately small: give Gemma 4 a prompt, let it inspect and
 control turtlesim through MCP, and have it report the pose it measured from ROS.
-No cloud inference and no changes to turtlesim itself.
 
 The result was a compact stack assembled mostly from snaps:
 
