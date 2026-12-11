@@ -73,6 +73,9 @@ Start turtlesim and rosbridge:
 ./scripts/start_local_stack.sh
 ```
 
+Keep that terminal open while using the demo. The launcher owns both processes
+and rejects a second instance instead of leaving duplicate rosbridge nodes.
+
 In another terminal, verify MCP discovery and pose reading:
 
 ```bash
@@ -93,6 +96,10 @@ Run the model-driven square demo:
 ./scripts/demo_agent.py \
   "Drive one small square with the dedicated square tool, then report the measured final x, y, and theta."
 ```
+
+The tested CPU engine needs roughly 1-2 minutes before requesting its first
+tool. The client prints a waiting message during inference; the turtle starts
+moving only after Gemma selects the motion tool.
 
 ## Benchmark
 

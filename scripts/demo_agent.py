@@ -431,6 +431,11 @@ def run_agent(
     tool_timings: list[dict[str, Any]] = []
 
     for step in range(1, max_steps + 1):
+        print(
+            f"[agent] waiting for Gemma model response {model_calls + 1}; "
+            "CPU inference may take 1-2 minutes...",
+            flush=True,
+        )
         model_started_at = time.perf_counter()
         message = gemma.complete(messages, TurtleTools.schemas)
         model_call_seconds = time.perf_counter() - model_started_at
@@ -543,7 +548,9 @@ def main() -> int:
 
     gemma = GemmaClient(args.gemma_endpoint, args.model)
     mcp = McpHttpClient(args.mcp_endpoint)
+    print("[agent] connecting ROS MCP Server to rosbridge...", flush=True)
     turtle = TurtleTools(mcp, args.robot_host, args.robot_port)
+    print("[agent] connected; submitting the prompt to Gemma.", flush=True)
     result = run_agent(gemma, turtle, args.prompt, args.max_steps)
     metrics_record = {
         "recorded_at": datetime.now(timezone.utc).isoformat(),
